@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#071827">
+  <title>RASTRO-PAYINT</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <img class="brand-logo" src="icons/rastro-logo.png" alt="RASTRO — Kit de Investigación de Fuentes Abiertas">
+      <div class="module-title"><span>MÓDULO DE ANÁLISIS FINANCIERO</span><h1>RASTRO-PAYINT</h1><p>Pasarelas de pago · análisis multiproveedor</p></div>
+      <div class="header-state"><span id="providerBadge" class="provider-badge">Sin analizar</span><small>v0.10.0</small></div>
+    </header>
+
+    <main>
+      <section class="operational-notice">
+        <span class="notice-icon" aria-hidden="true">◈</span>
+        <div><strong>Adquisición controlada</strong><p>Combina DOM vivo, red priorizada y resolvedores especializados. El modo pasivo no lee cookies, cabeceras, cuerpos POST ni valores de formularios; minimiza datos del comprador antes del análisis.</p></div>
+      </section>
+
+      <section class="workspace">
+        <div class="section-heading"><div><span class="kicker">FUENTE DE ANÁLISIS</span><h2>Adquisición de datos</h2></div><button id="clearAll" class="text-button" type="button">Nueva investigación</button></div>
+        <nav class="tabs" role="tablist" aria-label="Fuente de análisis">
+          <button class="tab active" data-tab="activePage" role="tab" aria-selected="true"><span>01</span>Pestaña activa</button>
+          <button class="tab" data-tab="manualInput" role="tab" aria-selected="false"><span>02</span>URL o JSON</button>
+          <button class="tab" data-tab="fileInputPanel" role="tab" aria-selected="false"><span>03</span>HAR o archivo</button>
+        </nav>
+
+        <div id="activePage" class="tab-panel active" role="tabpanel">
+          <div class="input-card"><div class="input-copy"><h3>Examinar la página actual</h3><p>Analiza el DOM vivo y lo correlaciona con solicitudes de red relacionadas con pago/checkout observadas en la pestaña. Los campos de formulario se eliminan antes del análisis.</p></div><button id="analyzeTab" class="primary" type="button">Analizar pestaña</button></div>
+          <label class="resolver-option"><input id="resolveProviderTab" type="checkbox" checked><span><strong>Resolvedor especializado</strong><small>Stripe: inicialización pública del checkout. SumUp: por defecto sólo página pública. Redsys: parámetros locales.</small></span></label>
+          <label class="resolver-option danger-option"><input id="allowActiveSumupTab" type="checkbox"><span><strong>Permitir consulta activa controlada de SumUp</strong><small>Desactivada por defecto. Puede registrar una tentativa fallida en el checkout, aunque no realice un cargo.</small></span></label>
+        </div>
+        <div id="manualInput" class="tab-panel" role="tabpanel">
+          <label for="rawInput">Enlace de pago, respuesta JSON o texto técnico</label>
+          <textarea id="rawInput" rows="7" spellcheck="false" placeholder="Pega un enlace Stripe, SumUp, PayPal, Revolut, Square, Mollie o contenido Redsys…"></textarea>
+          <label class="resolver-option"><input id="resolveProviderManual" type="checkbox" checked><span><strong>Activar resolvedor compatible</strong><small>La herramienta detectará automáticamente el proveedor y aplicará el adaptador disponible.</small></span></label>
+          <label class="resolver-option danger-option"><input id="allowActiveSumupManual" type="checkbox"><span><strong>Permitir SumUp activo</strong><small>Sólo para enlaces SumUp. Puede consumir un intento del checkout.</small></span></label>
+          <div class="input-actions"><button id="pasteClipboard" class="secondary" type="button">Pegar</button><button id="analyzePaste" class="primary" type="button">Analizar contenido</button></div>
+        </div>
+        <div id="fileInputPanel" class="tab-panel" role="tabpanel">
+          <label class="drop-zone" for="fileInput"><span class="drop-icon">⇧</span><strong>Seleccionar HAR, JSON, HTML o TXT</strong><small id="fileLabel">Máximo 12 MB · procesamiento exclusivamente local</small></label>
+          <input id="fileInput" class="visually-hidden" type="file" accept=".har,.json,.html,.htm,.txt,application/json,text/plain,text/html">
+          <button id="analyzeFile" class="primary wide" type="button">Analizar archivo</button>
+        </div>
+      </section>
+
+      <section id="statusBox" class="status" aria-live="polite"><span class="status-dot"></span><span>Preparado para analizar.</span></section>
+
+      <section id="results" class="results hidden" aria-labelledby="resultsTitle">
+        <div class="section-heading result-heading"><div><span class="kicker">INFORME PRELIMINAR</span><h2 id="resultsTitle">Indicadores extraídos</h2></div><div class="score"><span>Calidad</span><strong id="scoreValue">0</strong><small>/100</small></div></div>
+
+        <div class="metrics">
+          <article><span>Proveedor</span><strong id="metricProvider">—</strong></article>
+          <article><span>Entorno</span><strong id="metricMode">—</strong></article>
+          <article><span>Directos</span><strong id="metricDirect">0</strong></article>
+          <article><span>Candidatos</span><strong id="metricCandidates">0</strong></article>
+          <article><span>Entradas HAR</span><strong id="metricHar">0</strong></article>
+          <article><span>Tráfico pago</span><strong id="metricNetwork">0</strong></article>
+        </div>
+
+        <section id="sellerCard" class="seller-card hidden" aria-label="Ficha operativa del vendedor">
+          <div class="seller-card-head"><div><span class="kicker">FICHA OPERATIVA</span><h3>Vendedor / comercio</h3></div><span id="attributionLevel" class="attribution-level">—</span></div>
+          <div id="sellerSummary" class="seller-summary"></div>
+          <div id="pivotSection" class="attribution-block hidden"><h4>Pivotes prioritarios de atribución</h4><div id="pivotList" class="pivot-list"></div></div>
+          <div id="requestSection" class="attribution-block hidden"><h4>Objetivos técnicos para requerimiento</h4><div id="requestList" class="pivot-list"></div></div>
+        </section>
+
+        <div class="result-tools">
+          <div id="filters" class="filters" aria-label="Filtrar indicadores"></div>
+          <label class="search-box"><span aria-hidden="true">⌕</span><input id="resultSearch" type="search" placeholder="Filtrar resultados"></label>
+        </div>
+
+        <div id="findings" class="findings"></div>
+        <div id="emptyFilter" class="empty-filter hidden">No hay indicadores para este filtro.</div>
+
+        <details class="evidence-panel"><summary>Evidencia y trazabilidad</summary><div id="evidenceGrid" class="evidence-grid"></div><div class="hash-row"><span>SHA-256 de la entrada original</span><code id="hashValue"></code><button id="copyHash" class="icon-button" title="Copiar hash">⧉</button></div><ul id="warnings"></ul></details>
+
+        <div class="export-bar"><span>Exportar informe</span><button data-export="json" class="secondary">JSON</button><button data-export="txt" class="secondary">TXT</button><button data-export="html" class="secondary">HTML</button></div>
+      </section>
+    </main>
+    <footer><span>Procesamiento local · sin telemetría</span><span>Creado por S3GAD3</span></footer>
+  </div>
+  <script src="adapters.js"></script>
+  <script src="analyzer.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

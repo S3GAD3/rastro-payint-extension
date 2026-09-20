@@ -1,0 +1,18 @@
+{
+  "id": "cs_test_RASTRO12345678901234567890",
+  "object": "checkout.session",
+  "livemode": false,
+  "status": "open",
+  "payment_status": "unpaid",
+  "amount_total": 8980,
+  "currency": "eur",
+  "business_name": "Tecnología Atlántica Demo",
+  "business_url": "https://tecnologia-atlantica.example",
+  "support_email": "soporte@tecnologia-atlantica.example",
+  "support_phone": "+34981123456",
+  "support_url": "https://tecnologia-atlantica.example/soporte",
+  "statement_descriptor": "TECNO ATLANTICA",
+  "business_country": "ES",
+  "product_name": "Cámara de seguridad WiFi",
+  "payment_link_id": "plink_test_RASTRO987654321"
+}
