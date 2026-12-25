@@ -39,8 +39,9 @@
 
   async function acquireProvider(value,enabled,allowActive=false,deepEvidence=[]){
     const serialized=typeof value==="string"?value:JSON.stringify(value);
+    if(!enabled) return {data:null,error:null,target:null};
     const target=resolvableTarget(serialized);
-    if(!enabled||!target)return {data:null,error:null,target:null};
+    if(!target)return {data:null,error:null,target:null};
     const detected=RastroPaymentAdapters.detect(serialized,target);
     const targetAdapter=RastroPaymentAdapters.adapterForUrl(target);
     if(targetAdapter?.mode==="passive") return {data:null,error:null,target};
@@ -103,7 +104,15 @@
     const file=$("#fileInput").files[0];
     if(!file)return setStatus("Selecciona un archivo.","error");
     if(file.size>12_000_000)return setStatus("El archivo supera el límite de 12 MB.","error");
-    await analyze(await file.text(),{captureType:"file",fileName:file.name,capturedAt:new Date().toISOString()},$("#analyzeFile"));
+    const button=$("#analyzeFile");
+    setBusy(button,true);
+    try{
+      const bytes=await file.arrayBuffer();
+      const digest=await crypto.subtle.digest("SHA-256",bytes);
+      const fileSha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+      await analyze(new TextDecoder().decode(bytes),{captureType:"file",fileName:file.name,fileSha256,capturedAt:new Date().toISOString()},button);
+    }catch(error){setStatus(error.message,"error");}
+    finally{setBusy(button,false);}
   });
 
   function render(){
@@ -168,7 +177,7 @@
     $("#findings").innerHTML=grouped.map(group=>`<section class="finding-group"><h3>${escapeHtml(group.label)}</h3><div class="finding-list">${group.items.map(item=>{
       const index=result.findings.indexOf(item);
       const canOpen=/^https?:\/\//i.test(item.value);
-      return `<article class="finding ${item.confidence}"><div class="finding-label">${escapeHtml(item.label)} · ${escapeHtml(item.confidence)}</div><div class="finding-value">${escapeHtml(item.value)}${item.displayValue?`<small>${escapeHtml(item.displayValue)}</small>`:""}</div><div class="finding-source">${escapeHtml(item.source)}${item.path?` · ${escapeHtml(item.path)}`:""}</div><div class="finding-actions">${canOpen?`<button class="open-one" data-open-index="${index}" title="Abrir en nueva pestaña">↗</button>`:""}<button class="copy-one" data-copy-index="${index}" title="Copiar">⧉</button></div></article>`;
+      return `<article class="finding ${item.confidence}"><div class="finding-label">${escapeHtml(item.label)} · ${escapeHtml(item.confidence==="direct"?"Directo":"Candidato")}</div><div class="finding-value">${escapeHtml(item.value)}${item.displayValue?`<small>${escapeHtml(item.displayValue)}</small>`:""}</div><div class="finding-source">${escapeHtml(item.source)}${item.path?` · ${escapeHtml(item.path)}`:""}</div><div class="finding-actions">${canOpen?`<button class="open-one" data-open-index="${index}" title="Abrir en nueva pestaña">↗</button>`:""}<button class="copy-one" data-copy-index="${index}" title="Copiar">⧉</button></div></article>`;
     }).join("")}</div></section>`).join("");
     $("#emptyFilter").classList.toggle("hidden",items.length>0);
     $$('[data-copy-index]').forEach(button=>button.addEventListener("click",()=>copyText(result.findings[Number(button.dataset.copyIndex)].value,"Indicador copiado.")));
@@ -190,13 +199,14 @@
       ["Archivo",result.fileName||"—"],
       ["Adaptador",evidence.providerResolved?(result.resolutionType||"Completado"):"No utilizado"]
     ].map(([label,value])=>`<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
-    $("#hashValue").textContent=evidence.sha256;
+    $("#hashValue").textContent=evidence.fileSha256||evidence.sha256;
+    $("#hashLabel").textContent=evidence.fileSha256?"SHA-256 del archivo original":"SHA-256 de la entrada analizada";
     $("#warnings").innerHTML=result.warnings.map(warning=>`<li>${escapeHtml(warning)}</li>`).join("");
   }
 
   $("#resultSearch").addEventListener("input",event=>{query=event.target.value.trim().toLowerCase();renderFindings();});
   async function copyText(text,message){try{await navigator.clipboard.writeText(text);setStatus(message,"ok");}catch{setStatus("No se pudo copiar al portapapeles.","error");}}
-  $("#copyHash").addEventListener("click",()=>result&&copyText(result.evidence.sha256,"Hash copiado."));
+  $("#copyHash").addEventListener("click",()=>result&&copyText(result.evidence.fileSha256||result.evidence.sha256,"Hash copiado."));
 
   function summaryLines(){
     const s=result.summary?.identity||{},t=result.summary?.transaction||{},sum=result.summary||{};
@@ -224,20 +234,26 @@
       "PIVOTES PRIORITARIOS",
       ...(sum.pivots||[]).map(p=>`P${p.priority} · ${p.type}: ${p.value} · ${p.reason}`),
       "",
-      "OBJETIVOS TÉCNICOS PARA REQUERIMIENTO",
+      "OBJETIVOS TÉCNICOS PARA SOLICITUD DE INFORMACIÓN",
       ...(sum.requestTargets||[]).map(t=>`${t.provider} [${t.roleLabel}] · IDs: ${(t.identifiers||[]).map(i=>i.value).join(", ")||"sin ID específico"}`)
     ];
     return lines;
   }
 
   function textReport(){
-    return [`RASTRO-PAYINT ${result.version}`,`Proveedor: ${result.provider}`,`Entorno: ${result.sessionMode}`,`Captura: ${result.capturedAt}`,`SHA-256: ${result.evidence.sha256}`,"",...summaryLines(),"","INDICADORES",...result.findings.map(item=>`[${result.categoryLabels[item.category]}] ${item.label}: ${item.value}${item.displayValue?` (${item.displayValue})`:""} · ${item.confidence} · ${item.source}`),"","ADVERTENCIAS",...result.warnings.map(item=>`- ${item}`)].join("\n");
+    return [`RASTRO-PAYINT ${result.version}`,`Proveedor: ${result.provider}`,`Entorno: ${result.sessionMode}`,`Captura: ${result.capturedAt}`,`Fuente: ${result.inputType} · ${result.fileName||result.sourceUrl||"entrada manual"}`,`Modo: ${result.mode}`,`SHA-256 de entrada UTF-8: ${result.evidence.sha256}`,...(result.evidence.fileSha256?[`SHA-256 del archivo original: ${result.evidence.fileSha256}`]:[]),"",...summaryLines(),"","INDICADORES",...result.findings.map(item=>`[${result.categoryLabels[item.category]}] ${item.label}: ${item.value}${item.displayValue?` (${item.displayValue})`:""} · ${item.confidence==="direct"?"Directo":"Candidato"} · ${item.source} ${item.path||""}`),"","ADVERTENCIAS",...result.warnings.map(item=>`- ${item}`)].join("\n");
   }
 
-  function htmlReport(){
-    const rows=result.findings.map(item=>`<tr><td>${escapeHtml(result.categoryLabels[item.category])}</td><td>${escapeHtml(item.label)}</td><td>${escapeHtml(item.value)}</td><td>${escapeHtml(item.confidence)}</td><td>${escapeHtml(item.source)}</td></tr>`).join("");
-    const summary=summaryLines().slice(1).map(line=>`<li>${escapeHtml(line)}</li>`).join("");
-    return `<!doctype html><html lang="es"><meta charset="utf-8"><title>Informe RASTRO-PAYINT</title><style>body{font:14px Arial;margin:32px;color:#182736}h1{color:#123e61}.box{padding:14px;border:1px solid #b7c7d3;background:#f6f9fb;margin:18px 0}table{width:100%;border-collapse:collapse}th,td{padding:8px;border:1px solid #ccd6de;text-align:left;vertical-align:top}th{background:#eaf2f7}code{overflow-wrap:anywhere}</style><h1>RASTRO-PAYINT ${result.version}</h1><p><b>Proveedor:</b> ${escapeHtml(result.provider)} · <b>Entorno:</b> ${escapeHtml(result.sessionMode)} · <b>Captura:</b> ${escapeHtml(result.capturedAt)}</p><p><b>SHA-256:</b> <code>${escapeHtml(result.evidence.sha256)}</code></p><div class="box"><h2>Ficha operativa del vendedor</h2><ul>${summary}</ul></div><table><thead><tr><th>Categoría</th><th>Indicador</th><th>Valor</th><th>Confianza</th><th>Procedencia</th></tr></thead><tbody>${rows}</tbody></table><h2>Advertencias</h2><ul>${result.warnings.map(item=>`<li>${escapeHtml(item)}</li>`).join("")}</ul></html>`;
+  async function reportLogo(){
+    const response=await fetch(chrome.runtime.getURL("icons/rastro-logo.png"));
+    if(!response.ok) throw new Error("No se pudo cargar el logo del informe.");
+    const blob=await response.blob();
+    return new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
   }
 
   function download(content,mime,extension){
@@ -245,13 +261,17 @@
     anchor.href=url;anchor.download=`rastro-payint-${new Date().toISOString().replace(/[:.]/g,"-")}.${extension}`;anchor.click();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
-  $$('[data-export]').forEach(button=>button.addEventListener("click",()=>{
+  $$('[data-export]').forEach(button=>button.addEventListener("click",async()=>{
     if(!result)return;
+    const report=result;
+    try{
     const type=button.dataset.export;
     if(type==="json")download(JSON.stringify(result,null,2),"application/json","json");
     if(type==="txt")download(textReport(),"text/plain;charset=utf-8","txt");
-    if(type==="html")download(htmlReport(),"text/html;charset=utf-8","html");
+    if(type==="csv")download(PayintReports.csv(report),"text/csv;charset=utf-8","csv");
+    if(type==="html")download(PayintReports.html(report,await reportLogo()),"text/html;charset=utf-8","html");
     setStatus(`Informe ${type.toUpperCase()} generado.`,"ok");
+    }catch(error){setStatus(error.message||"No se pudo exportar el informe.","error");}
   }));
 
   function reset(){

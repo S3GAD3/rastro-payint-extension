@@ -1,3 +1,14 @@
+# v0.11.1
+
+- Textos de interfaz e informes con lenguaje neutro de investigación en fuentes abiertas.
+
+# v0.11.0
+
+- Registro de adaptadores compartido entre HAR, entrada manual y captura. Incorporados Mercado Pago y Adyen Pay by Link.
+- Se revisan la atribución de cuentas, las conversiones de importe y la asociación de identificadores en checkouts con varios proveedores.
+- Procesamiento ordenado de eventos concurrentes por pestaña.
+- Logo PAYINT, informes HTML imprimibles, exportación CSV y hash de archivo binario.
+
 ## 0.10.0
 - Observador profundo en contexto MAIN desde document_start y todos los frames.
 - Captura exclusivamente respuestas Stripe permitidas (`payment_pages/.../init`, `payment_pages/...`, `elements/sessions`).

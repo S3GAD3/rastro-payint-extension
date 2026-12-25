@@ -42,5 +42,8 @@ const send=msg=>new Promise(resolve=>messageListener(msg,null,resolve));
   assert.ok(/client_secret=%5BREDACTADO%5D/.test(url));
   assert.equal(/buyer%40example\.com|buyer@example\.com/.test(url),false);
   assert.equal(reply.data[0].provider,'Stripe');
+  for(let i=0;i<12;i++) beforeListener({tabId:8,url:"https://api.stripe.com/v1/checkout/"+i,type:"xmlhttprequest"});
+  const burst=await send({type:"GET_NETWORK_EVIDENCE",tabId:8});
+  assert.equal(burst.data.length,12);
   console.log('OK: observador webRequest + filtro de relevancia + saneamiento URL');
 })().catch(e=>{console.error(e);process.exit(1)});

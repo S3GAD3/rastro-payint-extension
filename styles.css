@@ -4,3 +4,4 @@
 .danger-option{border-color:#725927;background:#2b241366}.danger-option strong{color:#f0c46a}.danger-option input{accent-color:#efb74c}
 
 .attribution-block{margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft)}.attribution-block h4{margin:0 0 6px;color:var(--cyan);font-size:9px;text-transform:uppercase;letter-spacing:.06em}.pivot-list{display:grid;gap:5px}.pivot-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:6px;background:#061522}.pivot-item strong{font-size:10px;overflow-wrap:anywhere}.pivot-item span{grid-column:1/-1;color:var(--muted);font-size:8px;line-height:1.35}.pivot-item b{font-size:9px;color:var(--cyan)}
+.topbar .brand-logo{width:76px;height:76px}

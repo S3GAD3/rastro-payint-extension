@@ -17,7 +17,7 @@ ctx.globalThis=ctx;vm.createContext(ctx);vm.runInContext(source('adapters.js'),c
     providerResolution:{gateway_name:'braintree paypal'}
   };
   const r=await ctx.RastroPayint.analyze(capture,{url:capture.page.url,captureType:'active-tab+network'});
-  assert.equal(r.version,'0.10.0');
+  assert.equal(r.version,'0.11.0');
   assert.equal(r.summary.identity.brand,'hostinger.es');
   assert.equal(r.summary.identity.commercialDomain,'hostinger.es');
   assert.equal(r.summary.identity.businessUrl,'https://hostinger.es/');

@@ -15,7 +15,7 @@ ctx.globalThis=ctx;vm.createContext(ctx);vm.runInContext(source('adapters.js'),c
     ]
   };
   const r=await ctx.RastroPayint.analyze(capture,{url:capture.page.url,captureType:'active-tab+network'});
-  assert.equal(r.version,'0.10.0');
+  assert.equal(r.version,'0.11.0');
   assert.equal(r.findings.some(x=>x.field==='product'&&/viewport|cardNumber|expiry|cvc|checkout-risk/i.test(x.value)),false);
   assert.equal(r.findings.some(x=>x.field==='cart_id'&&x.value===cart),true);
   assert.equal(r.findings.some(x=>x.field==='gateway_name'&&/nord payments/i.test(x.value)),true);

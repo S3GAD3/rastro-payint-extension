@@ -30,6 +30,6 @@ window.postMessage({source:'RASTRO_PAYINT_DEEP_V1',type:'BRIDGE_READY'},'*');
 
   const actx={URL,URLSearchParams,Uint8Array,TextDecoder,TextEncoder,Intl,console,crypto:require('crypto').webcrypto,atob:v=>Buffer.from(v,'base64').toString('binary')};actx.globalThis=actx;vm.createContext(actx);vm.runInContext(source('adapters.js'),actx);vm.runInContext(source('analyzer.js'),actx);
   const r=await actx.RastroPayint.analyze({page:{url:'https://checkout.stripe.dev/demo'},deepEvidence:[evt],networkEvidence:[]},{url:'https://checkout.stripe.dev/demo'});
-  assert.equal(r.version,'0.10.0'); assert.equal(r.summary.identity.businessName,'Demo Merchant'); assert.ok(r.summary.identity.merchantIds.includes('acct_DEEP123')); assert.equal(r.summary.identity.statementDescriptor,'DEMO STORE'); assert.equal(r.summary.transaction.product,'Curso OSINT'); assert.ok(/25,88/.test(r.summary.transaction.amountDisplay)); assert.equal(r.evidence.deepResponses,1);
+  assert.equal(r.version,'0.11.0'); assert.equal(r.summary.identity.businessName,'Demo Merchant'); assert.ok(r.summary.identity.merchantIds.includes('acct_DEEP123')); assert.equal(r.summary.identity.statementDescriptor,'DEMO STORE'); assert.equal(r.summary.transaction.product,'Curso OSINT'); assert.ok(/25,88/.test(r.summary.transaction.amountDisplay)); assert.equal(r.evidence.deepResponses,1);
   console.log('OK: v0.10 MAIN response observer + double sanitization contract + deep analysis');
 })().catch(e=>{console.error(e);process.exit(1)});

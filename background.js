@@ -22,12 +22,12 @@ function sanitizeNetworkUrl(raw){
     const url=new URL(raw);
     for(const [key,value] of [...url.searchParams.entries()]){
       if(TRACKING_KEY.test(key)){url.searchParams.delete(key);continue;}
-      if(SENSITIVE_KEY.test(key)&&!SAFE_COMMERCIAL_KEY.test(key))url.searchParams.set(key,"[REDACTADO]");
+      if(/secret|password|authorization|token|api[_-]?key/i.test(key)||SENSITIVE_KEY.test(key)&&!SAFE_COMMERCIAL_KEY.test(key))url.searchParams.set(key,"[REDACTADO]");
       else if(EMAIL_RX.test(value)&&!SAFE_COMMERCIAL_KEY.test(key))url.searchParams.set(key,"[EMAIL_REDACTADO]");
       EMAIL_RX.lastIndex=0;
     }
     url.pathname=url.pathname.replace(EMAIL_RX,"[EMAIL_REDACTADO]");
-    url.hash="";
+    url.username=""; url.password=""; url.hash="";
     return url.href.slice(0,4000);
   }catch{return String(raw||"").slice(0,4000);}
 }
@@ -47,6 +47,22 @@ function isPaymentRelevant(details){
   if(details.tabId<0||!NETWORK_TYPES.has(details.type))return false;
   return relevanceScore(details)>=5;
 }
+
+// Serializar las lecturas y escrituras de una misma pestaña evita perder solicitudes simultáneas.
+const pendingByTab=new Map();
+function inTabOrder(tabId,operation){
+  const pending=(pendingByTab.get(tabId)||Promise.resolve()).catch(()=>{}).then(operation);
+  pendingByTab.set(tabId,pending);
+  const release=()=>{if(pendingByTab.get(tabId)===pending) pendingByTab.delete(tabId);};
+  pending.then(release,release);
+  return pending;
+}
+function recordRequest(details,extra){
+  if(isPaymentRelevant(details)) inTabOrder(details.tabId,()=>appendNetworkEvent(details,extra)).catch(()=>{});
+}
+chrome.tabs?.onRemoved?.addListener(tabId=>inTabOrder(tabId,async()=>{
+  await chrome.storage.session.remove([NETWORK_KEY_PREFIX+tabId,DEEP_KEY_PREFIX+tabId]);
+}).catch(()=>{}));
 
 async function appendNetworkEvent(details,extra={}){
   if(!chrome.storage?.session||!isPaymentRelevant(details))return;
@@ -74,8 +90,8 @@ async function appendNetworkEvent(details,extra={}){
 }
 
 if(chrome.webRequest?.onBeforeRequest){
-  chrome.webRequest.onBeforeRequest.addListener(details=>{appendNetworkEvent(details).catch(()=>{});},{urls:["<all_urls>"]});
-  chrome.webRequest.onBeforeRedirect.addListener(details=>{appendNetworkEvent(details,{redirectUrl:sanitizeNetworkUrl(details.redirectUrl||"")}).catch(()=>{});},{urls:["<all_urls>"]});
+  chrome.webRequest.onBeforeRequest.addListener(details=>{recordRequest(details);},{urls:["<all_urls>"]});
+  chrome.webRequest.onBeforeRedirect.addListener(details=>{recordRequest(details,{redirectUrl:sanitizeNetworkUrl(details.redirectUrl||"")});},{urls:["<all_urls>"]});
 }
 
 async function getNetworkEvidence(tabId){
@@ -107,11 +123,12 @@ async function getDeepEvidence(tabId){
 
 chrome.runtime.onMessage.addListener((message,_sender,respond)=>{
   if(message?.type==="STORE_DEEP_EVIDENCE"){
-    storeDeepEvidence(Number(_sender?.tab?.id??-1),Number(_sender?.frameId||0),message.payload).then(()=>respond({ok:true})).catch(error=>respond({ok:false,error:error.message||String(error)}));
+    const tabId=Number(_sender?.tab?.id??-1);
+    inTabOrder(tabId,()=>storeDeepEvidence(tabId,Number(_sender?.frameId||0),message.payload)).then(()=>respond({ok:true})).catch(error=>respond({ok:false,error:error.message||String(error)}));
     return true;
   }
   if(message?.type==="GET_DEEP_EVIDENCE"){
-    getDeepEvidence(Number(message.tabId)).then(data=>respond({ok:true,data})).catch(error=>respond({ok:false,error:error.message||String(error)}));
+    inTabOrder(Number(message.tabId),()=>getDeepEvidence(Number(message.tabId))).then(data=>respond({ok:true,data})).catch(error=>respond({ok:false,error:error.message||String(error)}));
     return true;
   }
   if(message?.type==="RESOLVE_PAYMENT"){
@@ -119,11 +136,11 @@ chrome.runtime.onMessage.addListener((message,_sender,respond)=>{
     return true;
   }
   if(message?.type==="GET_NETWORK_EVIDENCE"){
-    getNetworkEvidence(Number(message.tabId)).then(data=>respond({ok:true,data})).catch(error=>respond({ok:false,error:error.message||String(error)}));
+    inTabOrder(Number(message.tabId),()=>getNetworkEvidence(Number(message.tabId))).then(data=>respond({ok:true,data})).catch(error=>respond({ok:false,error:error.message||String(error)}));
     return true;
   }
   if(message?.type==="CLEAR_NETWORK_EVIDENCE"){
-    clearNetworkEvidence(Number(message.tabId)).then(()=>respond({ok:true})).catch(error=>respond({ok:false,error:error.message||String(error)}));
+    inTabOrder(Number(message.tabId),()=>clearNetworkEvidence(Number(message.tabId))).then(()=>respond({ok:true})).catch(error=>respond({ok:false,error:error.message||String(error)}));
     return true;
   }
 });
@@ -313,16 +330,6 @@ async function resolvePublicPage(adapter,url){
   return paymentFacts(adapter,response.url||url,html);
 }
 
-function decodeRedsys(text){
-  const match=String(text).match(/Ds_MerchantParameters(?:=|["']?\s*:\s*["'])([^&\s"']+)/i);
-  if(!match)throw new Error("No se encontró Ds_MerchantParameters en el contenido.");
-  try{
-    const raw=decodeURIComponent(match[1]).replace(/-/g,"+").replace(/_/g,"/");
-    const decoded=new TextDecoder().decode(Uint8Array.from(atob(raw+"=".repeat((4-raw.length%4)%4)),c=>c.charCodeAt(0)));
-    return {provider:"Redsys",adapter:"redsys",resolutionType:"local-parameters",parameters:JSON.parse(decoded)};
-  }catch{throw new Error("Los parámetros públicos de Redsys no pudieron decodificarse.")}
-}
-
 async function resolveSumUp(url,{allowActive=false}={}){
   const page=await resolvePublicPage(RastroPaymentAdapters.ADAPTERS.find(a=>a.id==="sumup"),url);
   const rawHtml=page?.publicPage?.rawHtml||"";
@@ -347,7 +354,7 @@ async function resolvePayment(value,options={}){
   if(adapter?.id==="stripe")return resolveStripe(url);
   if(adapter?.id==="sumup")return resolveSumUp(url,options);
   if(adapter?.mode==="public-page")return resolvePublicPage(adapter,url);
-  if(adapter?.id==="redsys"||/Ds_MerchantParameters/i.test(text))return decodeRedsys(text);
+  if(adapter?.id==="redsys"||/Ds_MerchantParameters/i.test(text))return RastroPaymentAdapters.decodeRedsys(text);
   if(adapter?.mode==="passive")throw new Error(`${adapter.name} sólo admite análisis pasivo de pestaña o HAR en esta versión.`);
   throw new Error("No se encontró un enlace compatible con los resolvedores disponibles.");
 }

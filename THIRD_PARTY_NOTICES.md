@@ -2,14 +2,10 @@
 
 ## ShopOSINT
 
-RASTRO-PAYINT toma como referencia conceptual el proyecto público **ShopOSINT**, de `redsecurityfr`, para el enfoque de análisis de enlaces de pago por proveedor.
+RASTRO-PAYINT v0.8.0 toma como referencia conceptual el proyecto público ShopOSINT de redsecurityfr para el enfoque de resolución de enlaces de pago por proveedor. No se ha incorporado código fuente de ShopOSINT a esta extensión.
 
 Repositorio de referencia: https://github.com/redsecurityfr/ShopOSINT
 
-RASTRO-PAYINT está implementada de forma independiente y no incorpora código fuente de ShopOSINT.
+## APIs y marcas
 
-## Proveedores y marcas
-
-Stripe, SumUp, PayPal, Braintree, Checkout.com, Nord Payments, CoinGate, Redsys, Revolut, Square, Mollie, Adyen, Klarna, Lydia y las restantes marcas mencionadas pertenecen a sus respectivos titulares.
-
-RASTRO-PAYINT no está afiliada, patrocinada ni respaldada por dichos proveedores.
+Stripe, SumUp, PayPal, Checkout.com y el resto de proveedores mencionados pertenecen a sus respectivos titulares. RASTRO-PAYINT no está afiliado ni respaldado por dichos proveedores. Los resolvedores sólo deben emplearse sobre información públicamente expuesta o en contextos de investigación autorizados.

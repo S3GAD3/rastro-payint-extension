@@ -1,29 +1,10 @@
-/* RASTRO-PAYINT 0.10.0 · Motor PAYINT orientado a atribución de comercio y trazabilidad del pago. */
+/* RASTRO-PAYINT 0.11.1 · Motor PAYINT orientado a atribución de comercio y trazabilidad del pago. */
 globalThis.RastroPayint = (() => {
   "use strict";
 
-  const VERSION = "0.10.0";
+  const VERSION = "0.11.1";
   const MAX_TEXT = 12_000_000;
   const MAX_FINDINGS = 350;
-
-  const PROVIDERS = [
-    { name:"Stripe", hosts:["stripe.com"], patterns:[/\bcs_(?:test|live)_[A-Za-z0-9_-]{10,}/i,/\bplink_[A-Za-z0-9_-]+/i,/\bpk_(?:live|test)_[A-Za-z0-9_-]+/i,/\bacct_[A-Za-z0-9]+/i] },
-    { name:"SumUp", hosts:["sumup.com"], patterns:[/\bcheckout_id\b/i,/\bpay_to_email\b/i] },
-    { name:"PayPal", hosts:["paypal.com","paypal.me"], patterns:[/\bmerchant-id\b/i,/\bpaypal_merchant_id\b/i,/paypal\.com\/sdk\/js/i] },
-    { name:"Revolut", hosts:["revolut.me","revolut.com"], patterns:[/\brevtag\b/i,/\brevolut[_-]pay\b/i] },
-    { name:"Square", hosts:["square.link","square.site","squareup.com"], patterns:[/\bpayment[_-]link\b/i,/\blocation_id\b/i] },
-    { name:"Mollie", hosts:["mollie.com"], patterns:[/\btr_[A-Za-z0-9]+\b/i] },
-    { name:"Redsys", hosts:["redsys.es"], patterns:[/Ds_MerchantParameters/i,/Ds_SignatureVersion/i] },
-    { name:"Adyen", hosts:["adyen.com"], patterns:[/\bpaymentMethodsResponse\b/i,/\bmerchantAccount\b/i] },
-    { name:"Braintree", hosts:["braintreegateway.com","braintree-api.com","braintreepayments.com"], patterns:[/\bclientToken\b/i,/\bmerchantAccountId\b/i] },
-    { name:"Checkout.com", hosts:["checkout.com"], patterns:[/\bcko-session-id\b/i,/\bpublicKey\b/i] },
-    { name:"Lydia", hosts:["lydia.me"], patterns:[/\bpots\.lydia\b/i] },
-    { name:"Klarna", hosts:["klarna.com","klarna.net"], patterns:[/\bklarna\b/i,/\bclient_token\b/i] },
-    { name:"Paycomet", hosts:["paycomet.com"], patterns:[/\bpaycomet\b/i,/merchantCode/i] },
-    { name:"Worldline / Ingenico", hosts:["worldline.com","ingenico.com","payment-services.ingenico.com"], patterns:[/\bworldline\b/i,/\bingenico\b/i] },
-    { name:"Worldpay", hosts:["worldpay.com"], patterns:[/\bworldpay\b/i] },
-    { name:"Amazon Pay", hosts:["amazonpay.com","payments-amazon.com"], patterns:[/\bamazon[ -]?pay\b/i,/merchantId/i] }
-  ];
 
   const RULES = [
     { field:"business_name", label:"Nombre comercial", category:"identity", aliases:["business_name","merchant_name","seller_name","company_name","display_name","merchant_of_record_display_name","account_name","organization_name","merchant_display_name","store_name","business_display_name","merchant_display"] },
@@ -47,12 +28,12 @@ globalThis.RastroPayint = (() => {
     { field:"gateway_name", label:"Proveedor / pasarela observada", category:"technical", aliases:["gateway_name","payment_provider","payment_gateway","provider_name"] },
     { field:"checkout_session", label:"Sesión de checkout", category:"technical", aliases:["checkout_session_id","session_id","checkout_id","checkoutsessionid"] },
     { field:"payment_link", label:"Enlace o ID de pago", category:"technical", aliases:["payment_link","payment_link_id","paymentlinkid"] },
-    { field:"account_id", label:"Identificador de cuenta o comercio", category:"technical", aliases:["account_id","merchant_id","stripe_account","connected_account","ds_merchant_merchantcode","ds_merchantcode","merchantaccountid","merchant_account_id","seller_payer_id","payer_id"] },
-    { field:"paypal_client_id", label:"PayPal client-id", category:"technical", aliases:["client_id"] },
-    { field:"public_key", label:"Clave pública / identificador SDK", category:"technical", aliases:["publishable_key","public_key","publickey","api_key","stripe_key"] },
+    { field:"account_id", label:"Identificador de cuenta o comercio", category:"technical", aliases:["account_id","merchant_id","stripe_account","connected_account","ds_merchant_merchantcode","ds_merchantcode","merchantaccountid","merchant_account_id","seller_payer_id","merchantaccount","merchantid","merchant_code"] },
+    { field:"paypal_client_id", label:"PayPal client-id", category:"technical", aliases:["paypal_client_id"] },
+    { field:"public_key", label:"Clave pública / identificador SDK", category:"technical", aliases:["publishable_key","public_key","publickey","stripe_key"] },
     { field:"location_id", label:"Identificador de ubicación", category:"technical", aliases:["location_id","locationid"] },
-    { field:"order_id", label:"ID / referencia de pedido", category:"technical", aliases:["order_id","order","ds_order","ds_merchant_order","reference","merchant_reference","order_reference","merchant_order_id"] },
-    { field:"payment_id", label:"ID de pago / transacción", category:"technical", aliases:["payment_id","paymentid","transaction_id","transactionid","payment_intent","payment_intent_id","charge_id","processor_reference","psp_reference","transaction_reference"] },
+    { field:"order_id", label:"ID / referencia de pedido", category:"technical", aliases:["order_id","order","ds_order","ds_merchant_order","reference","merchant_reference","order_reference","merchant_order_id","external_reference"] },
+    { field:"payment_id", label:"ID de pago / transacción", category:"technical", aliases:["payment_id","paymentid","transaction_id","transactionid","payment_intent","payment_intent_id","charge_id","processor_reference","psp_reference","pspreference","transaction_reference"] },
     { field:"terminal_id", label:"Terminal", category:"technical", aliases:["terminal","terminal_id","ds_terminal","ds_merchant_terminal"] },
     { field:"network_endpoint", label:"Endpoint de pago observado", category:"technical", type:"url", aliases:["network_url"] }
   ];
@@ -82,26 +63,24 @@ globalThis.RastroPayint = (() => {
     try{
       const url=new URL(cleanText(value));
       for(const key of [...url.searchParams.keys()]) if(TRACKING_PARAM.test(key)) url.searchParams.delete(key);
-      url.hash="";
+      for(const key of [...url.searchParams.keys()]) if(/email|password|secret|token|authorization|api[_-]?key|phone|address/i.test(key)) url.searchParams.delete(key);
+      url.username="";url.password="";url.hash="";
       return url.href;
     }catch{return cleanText(value);}
   }
 
   function detectProvider(text,sourceUrl="") {
-    if(globalThis.RastroPaymentAdapters) return globalThis.RastroPaymentAdapters.detect(text,sourceUrl);
-    const sample=`${sourceUrl}\n${String(text).slice(0,3_000_000)}`;
-    const hosts=[sourceUrl,...(sample.match(/https?:\/\/[^\s"'<>]+/gi)||[])].map(hostnameFrom).filter(Boolean);
-    const scores=PROVIDERS.map(provider=>{
-      const hostHits=hosts.filter(host=>provider.hosts.some(domain=>hostMatches(host,domain))).length;
-      const patternHits=provider.patterns.filter(pattern=>pattern.test(sample)).length;
-      return {name:provider.name,score:Math.min(hostHits,4)*3+patternHits*2,hostHits,patternHits};
-    }).sort((a,b)=>b.score-a.score);
-    return {provider:scores[0]?.score>0?scores[0].name:"Desconocido",evidence:scores.filter(item=>item.score>0)};
+    return RastroPaymentAdapters.detect(text,sourceUrl);
+  }
+
+  const privateBranch=/^(?:payer|buyer|customer|billing|billing_details|shipping|shipping_details|payment_method|card|authorization|password|secret|access_token|api_key|private_key|client_secret)$/i;
+  function publicFields(key,value){
+    return privateBranch.test(key)?undefined:value;
   }
 
   function parseJsonCandidates(text) {
     const objects=[];
-    try { objects.push({value:JSON.parse(text.trim()),source:"JSON aportado"}); } catch {}
+    try { objects.push({value:JSON.parse(text.trim(),publicFields),source:"JSON aportado"}); } catch {}
     const blocks=text.match(/<script[^>]*type=["']application\/(?:ld\+)?json["'][^>]*>[\s\S]*?<\/script>/gi)||[];
     blocks.slice(0,100).forEach((block,index)=>{
       const body=block.replace(/^.*?>/s,"").replace(/<\/script>$/i,"");
@@ -148,11 +127,11 @@ globalThis.RastroPayint = (() => {
   function harvestHar(object) {
     const entries=object?.log?.entries;
     if(!Array.isArray(entries)) return {text:"",count:0,relevant:0,redactions:0};
-    const parts=[];
+    const parts=[], bodies=[];
     let relevant=0, redactions=0;
     entries.slice(0,5000).forEach((entry,index)=>{
-      const requestUrl=cleanText(entry?.request?.url), host=hostnameFrom(requestUrl);
-      const isProvider=PROVIDERS.some(provider=>provider.hosts.some(domain=>hostMatches(host,domain)));
+      const requestUrl=cleanText(entry?.request?.url);
+      const isProvider=Boolean(RastroPaymentAdapters.adapterForUrl(requestUrl));
       if(isProvider) relevant++;
       parts.push(`HAR_ENTRY_${index}_URL=${requestUrl}`);
       (entry?.request?.queryString||[]).slice(0,200).forEach(item=>{
@@ -167,16 +146,21 @@ globalThis.RastroPayint = (() => {
       }
       const content=entry?.response?.content;
       if(content?.text && isProvider){
-        const raw=content.encoding==="base64"?decodeBase64(content.text):cleanText(content.text);
+        let raw=content.encoding==="base64"?decodeBase64(content.text):cleanText(content.text);
+        try{const minimized=JSON.stringify(JSON.parse(raw,publicFields));if(minimized!==JSON.stringify(JSON.parse(raw))) redactions++;raw=minimized;}catch{}
         const safe=sanitizeSensitiveText(raw);
         if(safe!==raw) redactions++;
         parts.push(safe);
+        try{
+          const value=JSON.parse(safe,publicFields);
+          if(value && typeof value==="object") bodies.push({value,source:`HAR · entrada ${index+1} · respuesta de ${hostnameFrom(requestUrl)}`});
+        }catch{}
       }
       (entry?.response?.headers||[])
         .filter(header=>/^(location|content-type)$/i.test(header.name))
         .forEach(header=>parts.push(`${header.name}:${sanitizeSensitiveText(header.value)}`));
     });
-    return {text:parts.join("\n").slice(0,MAX_TEXT),count:Math.min(entries.length,5000),relevant,redactions};
+    return {bodies,text:parts.join("\n").slice(0,MAX_TEXT),count:Math.min(entries.length,5000),relevant,redactions};
   }
 
   function flatten(value,source,path="$",out=[],seen=new WeakSet()) {
@@ -197,7 +181,7 @@ globalThis.RastroPayint = (() => {
 
   function regexValues(text,alias) {
     const escaped=alias.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-    return [...text.matchAll(new RegExp(`["']?${escaped}["']?\\s*[:=]\\s*["']([^"'\\n\\r]{1,700})["']`,"ig"))]
+    return [...text.matchAll(new RegExp(`(?<![A-Za-z0-9_])["']?${escaped}["']?\\s*[:=]\\s*["']([^"'\\n\\r]{1,700})["']`,"ig"))]
       .slice(0,50)
       .map(match=>sanitizeSensitiveText(match[1]));
   }
@@ -213,7 +197,7 @@ globalThis.RastroPayint = (() => {
         ["email","name","phone","address","client_secret","token","payment_method","customer_email","billing_email","shipping_email","payer_email"].forEach(key=>{if(url.searchParams.has(key))url.searchParams.set(key,"[REDACTADO]");});
         for(const key of [...url.searchParams.keys()]) if(TRACKING_PARAM.test(key)) url.searchParams.delete(key);
         url.hash="";
-        normalized=url.href;
+        normalized=compactUrl(url.href);
       } catch {}
     }
     if(rule.field==="currency") normalized=({"978":"EUR","840":"USD","826":"GBP","392":"JPY","756":"CHF","124":"CAD","036":"AUD"}[normalized]||normalized.toUpperCase());
@@ -221,6 +205,7 @@ globalThis.RastroPayint = (() => {
   }
 
   function isValid(rule,value) {
+    if(/^(?:sk|rk)_(?:live|test)_|_secret_/i.test(value) || (rule.field==="account_id" && value==="*")) return false;
     if(!value||value.length>1200||/^(?:null|undefined|false|true|none|unknown|\[REDACTADO\])$/i.test(value)) return false;
     if(rule.type==="email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) return false;
     if(rule.type==="phone"&&value.replace(/\D/g,"").length<7) return false;
@@ -257,6 +242,11 @@ globalThis.RastroPayint = (() => {
       if(brandParam) add("brand_name",brandParam,"Marca anunciada por endpoint de checkout");
       ["payment_id","payment_intent","payment_intent_id","transaction_id","psp_reference"].forEach(key=>{const v=url.searchParams.get(key);if(v)add("payment_id",v,`Parámetro URL · ${key}`);});
       ["order_id","order","merchant_reference","reference"].forEach(key=>{const v=url.searchParams.get(key);if(v)add("order_id",v,`Parámetro URL · ${key}`);});
+      const adapter=RastroPaymentAdapters.adapterForUrl(url.href);
+      if(adapter?.id==="adyen" && hostMatches(url.hostname,"adyen.link") && /^\/PL[A-Z0-9]+\/?$/i.test(url.pathname))
+        add("payment_link",url.pathname.split("/")[1],"Adyen · ruta Pay by Link");
+      if(adapter?.id==="mercadopago" && url.searchParams.has("pref_id"))
+        add("payment_link",url.searchParams.get("pref_id"),"Mercado Pago · preferencia de checkout");
       const pathCart=url.pathname.match(/\/(?:pay|cart|checkout)\/([0-9a-f-]{30,40})(?:\/|$)/i)?.[1];
       if(pathCart&&uuidRx.test(pathCart)) add("cart_id",pathCart,"Ruta de checkout / carrito");
       const directProvider=url.pathname.match(/\/direct-payment\/provider\/([^/?#]+)/i)?.[1];
@@ -274,9 +264,14 @@ globalThis.RastroPayint = (() => {
 
   function extractFindings(text,records) {
     const flat=records.flatMap(record=>flatten(record.value,record.source));
+    const byKey=new Map();
+    for(const item of flat){
+      if(!byKey.has(item.key)) byKey.set(item.key,[]);
+      byKey.get(item.key).push(item);
+    }
     const results=[];
     RULES.forEach(rule=>rule.aliases.forEach(alias=>{
-      flat.filter(item=>item.key===alias).forEach(item=>{
+      (byKey.get(alias)||[]).forEach(item=>{
         const value=normalizeValue(rule,item.value);
         if(isValid(rule,value)) results.push(makeFinding(rule,value,item.source,item.path));
       });
@@ -319,7 +314,7 @@ globalThis.RastroPayint = (() => {
 
     const unique=new Map();
     results.forEach(item=>{
-      const key=`${item.field}|${item.value.toLowerCase()}`;
+      const key=`${item.field}|${item.category==="technical"?item.value:item.value.toLowerCase()}`;
       const previous=unique.get(key);
       if(!previous||(previous.confidence==="candidate"&&item.confidence==="direct")||(!previous.path&&item.path)) unique.set(key,item);
     });
@@ -352,15 +347,23 @@ globalThis.RastroPayint = (() => {
     return "unknown";
   }
 
-  function formatAmounts(findings) {
-    const currency=findings.find(item=>item.field==="currency")?.value||"";
+  function formatAmounts(findings,provider) {
+    const currencies=[...new Set(findings.filter(item=>item.field==="currency").map(item=>item.value))];
+    const currency=currencies.length===1?currencies[0]:"";
     findings.filter(item=>item.field==="amount").forEach(item=>{
       const numeric=Number(item.value.replace(",","."));
       if(!Number.isFinite(numeric)) return;
-      item.displayValue=Number.isInteger(numeric)&&currency
-        ?new Intl.NumberFormat("es-ES",{style:"currency",currency}).format(numeric/100)
-        :`${item.value}${currency?` ${currency}`:""}`;
-      item.note=Number.isInteger(numeric)&&currency?"Interpretado como unidad monetaria mínima":null;
+      const label=item.path||item.source;
+      const stripeMinor=provider==="Stripe" && /(?:amount_total|unit_amount|total_amount)\b/i.test(label);
+      const redsysMinor=/ds_(?:merchant_)?amount\b/i.test(label);
+      const scales={EUR:2,USD:2,GBP:2,CAD:2,AUD:2,CHF:2,JPY:0};
+      if(Number.isSafeInteger(numeric) && (stripeMinor||redsysMinor) && Object.hasOwn(scales,currency)){
+        item.displayValue=new Intl.NumberFormat("es-ES",{style:"currency",currency}).format(numeric/10**scales[currency]);
+        item.note="Conversión de unidades mínimas del campo de origen";
+      }else{
+        item.displayValue=[item.value,currency,"(valor de origen)"].filter(Boolean).join(" ");
+        item.note="Se conserva la escala de origen";
+      }
     });
   }
 
@@ -387,7 +390,7 @@ globalThis.RastroPayint = (() => {
       if(adapter)add(adapter.name,entry.role||adapter.role||"observed",entry.network_url);
       else if(entry.provider&&entry.provider!=="Posible checkout/pago")add(entry.provider,entry.role||"observed",entry.network_url);
     }
-    for(const hit of detectedEvidence||[]) if(hit?.name) add(hit.name,(hit.hostHits||0)>0?(hit.role||"observed"):"observed",`DOM/patrones: ${hit.hostHits||0} host · ${hit.patternHits||0} patrón`);
+    for(const hit of detectedEvidence||[]) if(hit?.name && !items.some(item=>item.name===hit.name && hit.hosts?.every(host=>item.evidence.some(raw=>hostnameFrom(raw)===host)))) add(hit.name,(hit.hostHits||0)>0?(hit.role||"observed"):"observed",`Dominios: ${hit.hosts?.join(", ")||"sin dominio reconocido"} · patrones: ${hit.patternHits||0}`);
     for(const item of findings.filter(x=>x.field==="gateway_name")){
       const value=item.value.toLowerCase();
       if(/braintree/.test(value)) add("Braintree", "alternative-method", `Gateway anunciado: ${item.value}`);
@@ -440,8 +443,8 @@ globalThis.RastroPayint = (() => {
   }
 
   function buildRequestTargets(infrastructure,pivots){
-    const ids=pivots.filter(x=>x.priority>=90).map(x=>({type:x.type,value:x.value}));
-    return infrastructure.filter(x=>["processor","orchestrator","processor-or-risk"].includes(x.role)).slice(0,6).map(x=>({provider:x.name,role:x.role,roleLabel:x.roleLabel,identifiers:ids.slice(0,6),note:"Proveedor técnicamente observado; la titularidad o condición de receptor del pago requiere corroboración."}));
+    const ids=provider=>pivots.filter(x=>x.priority>=90 && x.provider===provider).map(x=>({type:x.type,value:x.value}));
+    return infrastructure.filter(x=>["processor","orchestrator","processor-or-risk"].includes(x.role)).slice(0,6).map(x=>({provider:x.name,role:x.role,roleLabel:x.roleLabel,identifiers:ids(x.name).slice(0,6),note:"Proveedor técnicamente observado; la titularidad o condición de receptor del pago requiere corroboración."}));
   }
 
   function buildSummary(findings,provider,sourceUrl,infrastructure=[],networkEntries=[]) {
@@ -458,6 +461,11 @@ globalThis.RastroPayint = (() => {
     const strongInfra=providerInfra||infrastructure.find(x=>["processor","orchestrator"].includes(x.role))||infrastructure[0];
     const payment={primary:strongInfra?.name||provider,detectedProvider:provider,gateways:all("gateway_name"),infrastructure};
     const pivots=buildAttributionPivots(identity,transaction,payment);
+    const processors=new Set(infrastructure.filter(x=>["processor","processor-or-risk","orchestrator","alternative-method"].includes(x.role)).map(x=>x.name));
+    for(const pivot of pivots){
+      if(processors.size>1) pivot.provider=null;
+      if(/^(?:acct_|cs_(?:test|live)_|pi_|ch_)/.test(pivot.value)) pivot.provider="Stripe";
+    }
     const requestTargets=buildRequestTargets(infrastructure,pivots);
     const attributable=pivots.filter(x=>x.priority>=80).length;
     const beneficiaryStatus=identity.merchantIds.length||transaction.paymentIds.length?"identificadores de atribución expuestos":"beneficiario no expuesto directamente";
@@ -475,10 +483,12 @@ globalThis.RastroPayint = (() => {
     if(original.length>MAX_TEXT) throw new Error("El contenido supera el límite de análisis de 12 MB.");
 
     const records=[];
-    if(typeof input==="object"&&input) records.push({value:input,source:"Objeto aportado / captura saneada"});
-    records.push(...parseJsonCandidates(original));
+    if(typeof input==="object"&&input) records.push({value:JSON.parse(original,publicFields),source:"Objeto aportado / captura saneada"});
+    else records.push(...parseJsonCandidates(original));
 
-    let analysisText=sanitizeSensitiveText(original), har={count:0,relevant:0,redactions:0};
+    const harInput=records.find(record=>Array.isArray(record.value?.log?.entries));
+    const structured=records.find(record=>record.source==="JSON aportado"||record.source==="Objeto aportado / captura saneada");
+    let analysisText=harInput?"":sanitizeSensitiveText(structured?JSON.stringify(structured.value):original), har={count:0,relevant:0,redactions:0};
     const networkEntriesRaw=typeof input==="object"&&Array.isArray(input?.networkEvidence)?input.networkEvidence:[];
     const deepEvidence=typeof input==="object"&&Array.isArray(input?.deepEvidence)?input.deepEvidence:[];
     if(deepEvidence.length){
@@ -503,10 +513,18 @@ globalThis.RastroPayint = (() => {
         har.relevant+=harvested.relevant;
         har.redactions+=harvested.redactions;
         analysisText+=`\n${harvested.text}`;
-        records.push({value:harvested.text,source:"HAR saneado"});
+        records.push(...harvested.bodies,{value:harvested.text,source:"HAR saneado"});
       }
     });
 
+    if(harInput) records.splice(records.indexOf(harInput),1);
+    let redsysError=false;
+    if(/Ds_MerchantParameters/i.test(analysisText) && !input?.providerResolution?.parameters){
+      try{
+        const {parameters}=RastroPaymentAdapters.decodeRedsys(analysisText);
+        records.push({value:parameters,source:"Redsys · parámetros decodificados localmente"});
+      }catch{redsysError=true;}
+    }
     const decoded=decodeStripeFragments(analysisText);
     decoded.forEach((value,index)=>{
       analysisText+=`\n${value}`;
@@ -515,7 +533,7 @@ globalThis.RastroPayint = (() => {
 
     const detected=detectProvider(analysisText,meta.url||"");
     const findings=extractFindings(analysisText,records);
-    formatAmounts(findings);
+    formatAmounts(findings,detected.provider);
 
     const direct=findings.filter(item=>item.confidence==="direct").length;
     const categories=Object.fromEntries(Object.keys(CATEGORY_LABELS).map(category=>[category,findings.filter(item=>item.category===category).length]));
@@ -529,6 +547,7 @@ globalThis.RastroPayint = (() => {
       "RASTRO-PAYINT no debe utilizarse para introducir, capturar ni conservar datos de tarjeta del comprador.",
       "El hash corresponde exactamente al contenido original aportado, antes de su interpretación."
     ];
+    if(redsysError) warnings.unshift("La entrada menciona parámetros Redsys, pero no se pudo decodificar el bloque.");
     if(har.redactions) warnings.unshift(`Minimización aplicada al HAR: ${har.redactions} bloque(s) potencialmente sensibles fueron saneados.`);
     if(meta.resolutionError) warnings.unshift(`Adaptador no completado: ${meta.resolutionError}`);
     if(typeof input==="object"&&input?.providerResolution?.activeActionPerformed) warnings.unshift("SumUp: se ejecutó una consulta activa controlada. Puede haber quedado registrada una tentativa fallida en el checkout, sin implicar un cargo.");
@@ -540,7 +559,7 @@ globalThis.RastroPayint = (() => {
     const networkProviderHint=networkEntries.map(item=>item.provider).find(value=>value&&value!=="Posible checkout/pago")||null;
     const provider=resolvedProvider||(detected.provider!=="Desconocido"?detected.provider:networkProviderHint)||"Desconocido";
     const infrastructure=classifyInfrastructure(networkEntries,detected.evidence,findings);
-    const summary=buildSummary(findings,provider,meta.url||null,infrastructure,networkEntries);
+    const summary=buildSummary(findings,provider,meta.url?compactUrl(meta.url):null,infrastructure,networkEntries);
     const reportProvider=resolvedProvider||summary.payment?.primary||provider;
 
     return {
@@ -552,13 +571,14 @@ globalThis.RastroPayint = (() => {
       resolutionType:meta.resolutionType||null,
       sessionMode:sessionMode(analysisText),
       capturedAt:meta.capturedAt||new Date().toISOString(),
-      sourceUrl:meta.url||null,
+      sourceUrl:meta.url?compactUrl(meta.url):null,
       title:meta.title||null,
       inputType:meta.captureType||"manual",
       fileName:meta.fileName||null,
       summary,
       evidence:{
         sha256:await sha256(original),
+        fileSha256:meta.fileSha256||null,
         originalCharacters:original.length,
         harEntries:har.count,
         relevantHarEntries:har.relevant,

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "RASTRO-PAYINT",
-  "version": "0.10.0",
+  "version": "0.11.1",
   "description": "Analizador OSINT multipasarela DOM + red + respuestas estructuradas saneadas, orientado a atribución comercial previa al pago.",
   "permissions": [
     "activeTab",

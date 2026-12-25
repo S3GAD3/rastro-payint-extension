@@ -1,4 +1,4 @@
-# RASTRO PAYINT · v0.11.0
+# RASTRO PAYINT · v0.11.1
 
 ![Emblema RASTRO PAYINT](icons/rastro-logo.png)
 

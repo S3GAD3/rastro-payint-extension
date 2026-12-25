@@ -10,9 +10,9 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <img class="brand-logo" src="icons/rastro-logo.png" alt="RASTRO — Kit de Investigación de Fuentes Abiertas">
+      <img class="brand-logo" src="icons/rastro-logo.png" alt="RASTRO PAYINT">
       <div class="module-title"><span>MÓDULO DE ANÁLISIS FINANCIERO</span><h1>RASTRO-PAYINT</h1><p>Pasarelas de pago · análisis multiproveedor</p></div>
-      <div class="header-state"><span id="providerBadge" class="provider-badge">Sin analizar</span><small>v0.10.0</small></div>
+      <div class="header-state"><span id="providerBadge" class="provider-badge">Sin analizar</span><small>v0.11.1</small></div>
     </header>
 
     <main>
@@ -51,7 +51,7 @@
       <section id="statusBox" class="status" aria-live="polite"><span class="status-dot"></span><span>Preparado para analizar.</span></section>
 
       <section id="results" class="results hidden" aria-labelledby="resultsTitle">
-        <div class="section-heading result-heading"><div><span class="kicker">INFORME PRELIMINAR</span><h2 id="resultsTitle">Indicadores extraídos</h2></div><div class="score"><span>Calidad</span><strong id="scoreValue">0</strong><small>/100</small></div></div>
+        <div class="section-heading result-heading"><div><span class="kicker">INFORME PRELIMINAR</span><h2 id="resultsTitle">Indicadores extraídos</h2></div><div class="score"><span title="Cobertura de indicadores de interés para la investigación">Cobertura</span><strong id="scoreValue">0</strong><small>/100</small></div></div>
 
         <div class="metrics">
           <article><span>Proveedor</span><strong id="metricProvider">—</strong></article>
@@ -77,15 +77,16 @@
         <div id="findings" class="findings"></div>
         <div id="emptyFilter" class="empty-filter hidden">No hay indicadores para este filtro.</div>
 
-        <details class="evidence-panel"><summary>Evidencia y trazabilidad</summary><div id="evidenceGrid" class="evidence-grid"></div><div class="hash-row"><span>SHA-256 de la entrada original</span><code id="hashValue"></code><button id="copyHash" class="icon-button" title="Copiar hash">⧉</button></div><ul id="warnings"></ul></details>
+        <details class="evidence-panel"><summary>Evidencia y trazabilidad</summary><div id="evidenceGrid" class="evidence-grid"></div><div class="hash-row"><span id="hashLabel">SHA-256 de la entrada analizada</span><code id="hashValue"></code><button id="copyHash" class="icon-button" title="Copiar hash">⧉</button></div><ul id="warnings"></ul></details>
 
-        <div class="export-bar"><span>Exportar informe</span><button data-export="json" class="secondary">JSON</button><button data-export="txt" class="secondary">TXT</button><button data-export="html" class="secondary">HTML</button></div>
+        <div class="export-bar"><span>Exportar informe</span><button data-export="csv" class="secondary">CSV</button><button data-export="json" class="secondary">JSON</button><button data-export="txt" class="secondary">TXT</button><button data-export="html" class="secondary" title="Abrir el informe descargado e imprimir para guardar como PDF">HTML / imprimir</button></div>
       </section>
     </main>
     <footer><span>Procesamiento local · sin telemetría</span><span>Creado por S3GAD3</span></footer>
   </div>
   <script src="adapters.js"></script>
   <script src="analyzer.js"></script>
+  <script src="reports.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
