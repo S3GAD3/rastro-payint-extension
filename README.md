@@ -11,6 +11,10 @@ Extensión Manifest V3 para investigar qué comercio, intermediarios y referenci
 3. Para comprobar el funcionamiento sin contactar con una pasarela, abre **HAR o archivo**, selecciona `samples/stripe-demo.har` y pulsa **Analizar archivo**. La ficha debe mostrar **Tecnología Atlántica Demo**, **89,80 €** y una sesión Stripe de prueba.
 4. Despliega **Evidencia y trazabilidad** para consultar el hash. Exporta el informe antes de cerrar la ventana de la extensión.
 
+**Actualizar.** Exporta antes el trabajo pendiente. Descarga el ZIP nuevo desde [Releases](https://github.com/S3GAD3/rastro-payint-extension/releases), sustituye el contenido de la misma carpeta por los archivos nuevos y pulsa **Recargar** (↻) en la tarjeta de la extensión, en `chrome://extensions` o `edge://extensions`. Si cargas la versión nueva desde otra carpeta, el navegador la trata como una extensión distinta y no verá los datos guardados por la anterior.
+
+**Desinstalar.** En `chrome://extensions` o `edge://extensions`, pulsa **Quitar** en la tarjeta de la extensión. Al quitarla se borran también los datos que guarda en el navegador, así que exporta antes lo que necesites conservar.
+
 ## Uso en una investigación
 
 Abre una pestaña nueva para cada flujo. Tras instalar o actualizar, recarga la página para que el observador esté presente desde el comienzo. Navega hasta el checkout y pulsa **Analizar pestaña**. El historial técnico se agrupa por pestaña y puede abarcar los últimos 30 minutos. **Nueva investigación** limpia la vista del informe. Cerrar la pestaña libera sus registros temporales.
@@ -54,7 +58,7 @@ Los filtros afectan a la consulta en pantalla. Las exportaciones incluyen todos 
 
 ## Permisos, almacenamiento y pruebas
 
-La extensión usa `activeTab` y `scripting` para la adquisición solicitada, `webRequest` y acceso a hosts para observar solicitudes entre dominios, y `storage.session` para mantener temporalmente hasta 180 eventos de red y 24 respuestas estructuradas por pestaña. El observador especializado procesa en memoria determinadas respuestas Stripe, descarta ramas de comprador y conserva una selección de campos. Los resolvedores habilitados pueden contactar con la pasarela. La extensión carece de servidor propio y de telemetría.
+La extensión usa `activeTab` y `scripting` para la adquisición solicitada, `webRequest` y acceso a todos los sitios (`<all_urls>`) para observar las solicitudes que la página de pago hace a otros dominios, y `storage.session` (permiso `storage`) para mantener temporalmente hasta 180 eventos de red y 24 respuestas estructuradas por pestaña. El observador especializado procesa en memoria determinadas respuestas Stripe, descarta ramas de comprador y conserva una selección de campos. Los resolvedores habilitados pueden contactar con la pasarela. La extensión carece de servidor propio y de telemetría.
 
 Con Node.js moderno, desde el directorio que contiene el manifiesto:
 
